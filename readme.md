@@ -645,6 +645,9 @@ partial class ProjectFile(string path)
     public string ReadAllText(Encoding encoding) =>
         File.ReadAllText(Path, encoding);
 
+    public byte[] ReadAllBytes() =>
+        File.ReadAllBytes(Path);
+
     public FileInfo Info => new(Path);
 
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_0_OR_GREATER
@@ -662,7 +665,7 @@ partial class ProjectFile(string path)
 #endif
 }
 ```
-<sup><a href='/src/Templates/ProjectFile.cs#L1-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ProjectFile.cs' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/Templates/ProjectFile.cs#L1-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-ProjectFile.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 

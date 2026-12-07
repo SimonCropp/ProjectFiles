@@ -34,6 +34,9 @@ partial class ProjectFile(string path)
     public string ReadAllText(Encoding encoding) =>
         File.ReadAllText(Path, encoding);
 
+    public byte[] ReadAllBytes() =>
+        File.ReadAllBytes(Path);
+
     public FileInfo Info => new(Path);
 
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_0_OR_GREATER
