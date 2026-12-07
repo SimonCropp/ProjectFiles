@@ -34,6 +34,7 @@ https://nuget.org/packages/ProjectFiles/
 - **Hierarchical structure** - mirrors the project's directory structure
 - **Glob pattern support** - handles wildcard patterns including `**` recursive patterns
 - **Smart naming** - converts file/directory names to valid C# identifiers
+- **Analyzer** - reports `Path.Combine` arguments that a fully qualified ProjectFiles path discards, with a code fix
 
 
 ## Setup
@@ -835,6 +836,32 @@ partial class ProjectDirectory
 ```
 <sup><a href='/src/NugetTests/ExtendPartialTests.cs#L1-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-ExtendPartialTests.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+
+## Analyzers
+
+The package includes a Roslyn analyzer and code fix.
+
+
+### PROJFILES006
+
+`ProjectFiles.ProjectDirectory`, `ProjectFiles.ProjectFile`, `ProjectFiles.SolutionDirectory`, `ProjectFiles.SolutionFile` and `ProjectFiles.GitRepoDirectory` are fully qualified paths. `Path.Combine` starts again from the last fully qualified argument it is given, so every argument before one of them is discarded. PROJFILES006 (a warning) reports this:
+
+```cs
+// PROJFILES006: AppContext.BaseDirectory is discarded
+File.Exists(Path.Combine(AppContext.BaseDirectory, ProjectFiles.ProjectFile));
+// fixed
+File.Exists(ProjectFiles.ProjectFile);
+
+// PROJFILES006: AppContext.BaseDirectory is discarded
+Path.Combine(AppContext.BaseDirectory, ProjectFiles.ProjectDirectory, "Config");
+// fixed
+Path.Combine(ProjectFiles.ProjectDirectory, "Config");
+```
+
+The code fix removes the discarded arguments. When the fully qualified path is the last argument, the whole `Path.Combine` is replaced by it. Where the result is not converted to `string` (for example `var path = ...`), `.Path` is appended so the type stays `string`.
+
+The paths of copied files are relative to the output directory, so `Path.Combine(AppContext.BaseDirectory, ProjectFiles.Config.appsettings_json)` is not reported.
 
 
 ## Troubleshooting

@@ -13,4 +13,7 @@
   <Project Path="Tests/Tests.csproj" />
   <Project Path="ConsumingTests/ConsumingTests.csproj" />
   <Project Path="ProjectFiles/ProjectFiles.csproj" />
+  <Project Path="ProjectFiles.Analyzers/ProjectFiles.Analyzers.csproj" />
+  <Project Path="ProjectFiles.CodeFixes/ProjectFiles.CodeFixes.csproj" />
+  <Project Path="ProjectFiles.Analyzers.Tests/ProjectFiles.Analyzers.Tests.csproj" />
 </Solution>

@@ -48,6 +48,12 @@ When no `SolutionPath` is provided by MSBuild, `SolutionDirectoryFinder.cs` walk
 
 `GitRepoDirectoryFinder.cs` walks up from the project file to the nearest directory containing `.git` (directory or file) and the generator emits it as `ProjectFiles.GitRepoDirectory`; omitted when the project is not in a git repo.
 
+### Analyzer and code fix
+
+`src/ProjectFiles.Analyzers/` (diagnostic descriptors in `DiagnosticDescriptors.cs`, release tracking in `AnalyzerReleases.*.md`) and `src/ProjectFiles.CodeFixes/` are separate `netstandard2.0` projects, not packable themselves. `ProjectFiles.csproj` references them only for build order and packs their DLLs into the same `analyzers/dotnet/roslyn5.12/cs` folder as the generator. The code fix needs `Microsoft.CodeAnalysis.CSharp.Workspaces`, which a generator assembly must not reference, so it cannot live in `ProjectFiles.csproj`.
+
+`PROJFILES006` (`PathCombineAnalyzer`) reports `Path.Combine` arguments that come before one of the five MSBuild-derived properties (fully qualified, so `Path.Combine` discards everything before them). Copied-file properties are relative to the output directory and are deliberately not reported.
+
 ### Test strategy
 
 `src/Tests/` is the unit-test project — drives the generator in-memory with `CSharpGeneratorDriver` and snapshot-verifies every output with **Verify** (`Verify.SourceGenerators`, `Verify.NUnit`). Each test produces three `.verified.*` files (one per emitted source) plus a `.verified.txt` for diagnostics.
@@ -59,6 +65,8 @@ The four consumption surfaces each exercise a different integration path and sho
 - `src/NugetTests/` — consumes the NuGet package built into `nugets/`.
 - `IntegrationTests/IntegrationTests/` — multi-TFM (`net471;net48;net8.0;net9.0;net10.0`) NuGet consumer, also asserts `ImplicitUsings=true` flow.
 - `src/Tests/` — pure generator unit tests, no consumption.
+
+`src/ProjectFiles.Analyzers.Tests/` runs the real generator once (`TestProject.cs`) and adds its output to an `AdhocWorkspace` project with the test source, so analyzer tests bind against the members the generator really emits. Analyzer tests assert on the diagnostics; code fix tests snapshot the fixed source with Verify and fail if the fixed code no longer compiles. The manifest points at the test assembly as the project file, since `GitRepoDirectory` is only emitted for a project file that exists inside a git repo.
 
 `IntegrationTests/nuget.config` and `src/NugetTests/nuget.config` add `../nugets` as a local feed so `PackageReference Include="ProjectFiles"` picks up a locally-packed build (the latter also overrides the `signatureValidationMode=require` from `src/nuget.config`, since the local package is unsigned). The `ProjectFiles` package version is pinned to `$(Version)` in `src/Directory.Packages.props` / `IntegrationTests/Directory.Packages.props`.
 

@@ -157,14 +157,15 @@ public class Generator : IIncrementalGenerator
             });
     }
 
-    static HashSet<string> reservedNames = new(StringComparer.Ordinal)
-    {
+    static HashSet<string> reservedNames =
+    [
+        with(StringComparer.Ordinal),
         "ProjectDirectory",
         "ProjectFile",
         "SolutionDirectory",
         "SolutionFile",
         "GitRepoDirectory"
-    };
+    ];
 
     static IEnumerable<ReservedNameConflict> FindReservedNameConflicts(ImmutableArray<ProjectItem> files)
     {
