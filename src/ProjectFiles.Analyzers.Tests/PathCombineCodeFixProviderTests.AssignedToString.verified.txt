@@ -1,0 +1,11 @@
+﻿using System;
+using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    void Method()
+    {
+        string path = ProjectFiles.ProjectDirectory;
+    }
+}

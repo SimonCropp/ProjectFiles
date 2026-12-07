@@ -1,0 +1,8 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    bool Method() =>
+        File.Exists(ProjectFiles.ProjectDirectory + ProjectFiles.Config.appsettings_json);
+}

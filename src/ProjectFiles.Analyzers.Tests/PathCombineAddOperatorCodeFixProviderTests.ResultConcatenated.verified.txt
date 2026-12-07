@@ -1,0 +1,8 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    string Method() =>
+        (ProjectFiles.Config + "nested").Path + ".txt";
+}

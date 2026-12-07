@@ -1,0 +1,12 @@
+﻿using System;
+using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    bool Method()
+    {
+        var path = ProjectFiles.ProjectDirectory;
+        return Directory.Exists(path);
+    }
+}
