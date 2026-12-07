@@ -88,7 +88,7 @@ class ProjectFilesSymbols
     /// </summary>
     public static bool IsInheritedMember(ITypeSymbol type, string name, INamedTypeSymbol template)
     {
-        ITypeSymbol? current = type;
+        var current = type;
         while (current != null)
         {
             if (!current.GetMembers(name).IsEmpty)

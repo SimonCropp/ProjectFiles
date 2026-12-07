@@ -41,8 +41,13 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
     static void AnalyzeLiteral(SyntaxNodeAnalysisContext context, Lazy<Dictionary<string, string>> paths)
     {
         var literal = (LiteralExpressionSyntax) context.Node;
-        if (literal.Parent is not ArgumentSyntax {Parent: BaseArgumentListSyntax {Parent: { } call} argumentList} argument ||
-            call is not (InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax))
+        if (literal.Parent is not ArgumentSyntax
+            {
+                Parent: BaseArgumentListSyntax
+                {
+                    Parent: { } call and (InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax)
+                } argumentList
+            } argument)
         {
             return;
         }
@@ -53,19 +58,14 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol method ||
-            method.ContainingType is not
-            {
+        if (context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol {ContainingType.ContainingNamespace: {
+                Name: "IO",
                 ContainingNamespace:
                 {
-                    Name: "IO",
-                    ContainingNamespace:
-                    {
-                        Name: "System",
-                        ContainingNamespace.IsGlobalNamespace: true
-                    }
+                    Name: "System",
+                    ContainingNamespace.IsGlobalNamespace: true
                 }
-            })
+            }} method)
         {
             return;
         }
@@ -139,8 +139,13 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
         }
 
         // params ReadOnlySpan<string>, which Path.Combine and Path.Join have from .NET 9
-        return parameter.Type is INamedTypeSymbol {TypeArguments.Length: 1} named &&
-               named.TypeArguments[0].SpecialType == SpecialType.System_String;
+        return parameter.Type is INamedTypeSymbol
+        {
+            TypeArguments: [
+            {
+                SpecialType: SpecialType.System_String
+            }]
+        };
     }
 
     // The generator writes paths with forward slashes and no trailing slash
@@ -217,9 +222,16 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
         {
             if (reference.GetSyntax() is PropertyDeclarationSyntax
                 {
-                    Initializer.Value: BaseObjectCreationExpressionSyntax {ArgumentList.Arguments: {Count: 1} arguments}
-                } &&
-                arguments[0].Expression is LiteralExpressionSyntax literal)
+                    Initializer.Value: BaseObjectCreationExpressionSyntax
+                    {
+                        ArgumentList.Arguments:
+                        [
+                            {
+                                Expression: LiteralExpressionSyntax literal
+                            }
+                        ]
+                    }
+                })
             {
                 return literal.Token.ValueText;
             }
@@ -240,8 +252,15 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
 
             foreach (var baseType in baseList.Types)
             {
-                if (baseType is PrimaryConstructorBaseTypeSyntax {ArgumentList.Arguments: {Count: 1} arguments} &&
-                    arguments[0].Expression is LiteralExpressionSyntax literal)
+                if (baseType is PrimaryConstructorBaseTypeSyntax
+                    {
+                        ArgumentList.Arguments:
+                        [
+                            {
+                                Expression: LiteralExpressionSyntax literal
+                            }
+                        ]
+                    })
                 {
                     return literal.Token.ValueText;
                 }

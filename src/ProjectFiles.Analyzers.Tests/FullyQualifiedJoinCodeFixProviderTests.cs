@@ -99,11 +99,11 @@ public class FullyQualifiedJoinCodeFixProviderTests
                          """;
         Assert.That(
             await TestProject.GetCodeFixTitles(stringLeft),
-            Is.EqualTo(new[]
-            {
+            Is.EqualTo(
+            [
                 "Remove what is joined before the fully qualified path",
                 "Concatenate as text"
-            }));
+            ]));
 
         var directoryLeft = """
                             using ProjectFilesGenerator;
@@ -117,9 +117,9 @@ public class FullyQualifiedJoinCodeFixProviderTests
 
         Assert.That(
             await TestProject.GetCodeFixTitles(directoryLeft),
-            Is.EqualTo(new[]
-            {
+            Is.EqualTo(
+            [
                 "Remove what is joined before the fully qualified path"
-            }));
+            ]));
     }
 }
