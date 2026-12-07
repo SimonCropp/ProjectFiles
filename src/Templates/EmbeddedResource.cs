@@ -78,4 +78,15 @@ partial class EmbeddedResource(string name)
         return await reader.ReadToEndAsync().ConfigureAwait(false);
 #endif
     }
+
+    public async Task<string> ReadAllTextAsync(Encoding encoding, CancellationToken cancel = default)
+    {
+        using var reader = OpenText(encoding);
+#if NET7_0_OR_GREATER
+        return await reader.ReadToEndAsync(cancel).ConfigureAwait(false);
+#else
+        cancel.ThrowIfCancellationRequested();
+        return await reader.ReadToEndAsync().ConfigureAwait(false);
+#endif
+    }
 }

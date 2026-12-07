@@ -753,9 +753,20 @@ partial class EmbeddedResource(string name)
         return await reader.ReadToEndAsync().ConfigureAwait(false);
 #endif
     }
+
+    public async Task<string> ReadAllTextAsync(Encoding encoding, CancellationToken cancel = default)
+    {
+        using var reader = OpenText(encoding);
+#if NET7_0_OR_GREATER
+        return await reader.ReadToEndAsync(cancel).ConfigureAwait(false);
+#else
+        cancel.ThrowIfCancellationRequested();
+        return await reader.ReadToEndAsync().ConfigureAwait(false);
+#endif
+    }
 }
 ```
-<sup><a href='/src/Templates/EmbeddedResource.cs#L1-L81' title='Snippet source file'>snippet source</a> | <a href='#snippet-EmbeddedResource.cs' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/Templates/EmbeddedResource.cs#L1-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-EmbeddedResource.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 
