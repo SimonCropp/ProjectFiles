@@ -48,6 +48,20 @@ When no `SolutionPath` is provided by MSBuild, `SolutionDirectoryFinder.cs` walk
 
 `GitRepoDirectoryFinder.cs` walks up from the project file to the nearest directory containing `.git` (directory or file) and the generator emits it as `ProjectFiles.GitRepoDirectory`; omitted when the project is not in a git repo.
 
+### Analyzer and code fix
+
+`src/ProjectFiles.Analyzers/` (diagnostic descriptors in `DiagnosticDescriptors.cs`, release tracking in `AnalyzerReleases.*.md`) and `src/ProjectFiles.CodeFixes/` are separate `netstandard2.0` projects, not packable themselves. `ProjectFiles.csproj` references them only for build order and packs their DLLs into the same `analyzers/dotnet/roslyn5.12/cs` folder as the generator. The code fix needs `Microsoft.CodeAnalysis.CSharp.Workspaces`, which a generator assembly must not reference, so it cannot live in `ProjectFiles.csproj`.
+
+The analyzers find the generated types through `ProjectFilesSymbols.cs` (`ProjectFilesGenerator.ProjectFiles`, `ProjectDirectory`, `ProjectFile` in the compilation's own assembly) and do nothing when they are absent. Generated code is not analyzed.
+
+- `PROJFILES006` (`PathCombineAnalyzer`) reports `Path.Combine` arguments that come before one of the five MSBuild-derived properties (fully qualified, so `Path.Combine` discards everything before them). Copied-file properties are relative to the output directory and are deliberately not reported.
+- `PROJFILES007` (Info, same analyzer, only when 006 does not apply) suggests the `+` operator for `Path.Combine(<ProjectDirectory>, ...)` whose later arguments are strings, directories, or a file as the last argument. Rooted string constants are skipped.
+- `PROJFILES008` (`FullyQualifiedJoinAnalyzer`) reports a fully qualified property after the first argument of `Path.Join`, or on the right of a `ProjectDirectory`/`ProjectFile` `+` operator. Neither restarts from a rooted path, so the result is broken. The template operators win over string concatenation, so `"text" + ProjectFiles.ProjectDirectory` is a join too.
+- `PROJFILES009` (`StringLiteralPathAnalyzer`, Info) matches a string literal passed to a path parameter of a `System.IO` method or constructor against the paths in the generated syntax (`new("Config/appsettings.json")` initializers, `ProjectDirectory("Config")` base calls).
+- `PROJFILES010` (`InstanceMemberAnalyzer`, Info) matches a static `File`/`Directory` method against a template instance method with the same name, return type and remaining parameters, plus `Path.GetFullPath` → `FullPath` and `new FileInfo`/`new DirectoryInfo` → `Info`. A template member hidden by a generated member of the same name (a subdirectory named `Info`) is not reported.
+
+The 006 and 008 `Path.Join` fixes share `DiscardedArguments.cs`. When a fix replaces a `string`-returning expression with a `ProjectDirectory`/`ProjectFile` one, it goes through `TypedReplacement.cs`: the typed form is kept only where it is converted to `string` (or is a `var` local whose every use is), otherwise `.Path` is appended. This matters beyond compiling: `ProjectDirectory + ".txt"` joins paths where `string + ".txt"` concatenates.
+
 ### Test strategy
 
 `src/Tests/` is the unit-test project — drives the generator in-memory with `CSharpGeneratorDriver` and snapshot-verifies every output with **Verify** (`Verify.SourceGenerators`, `Verify.NUnit`). Each test produces three `.verified.*` files (one per emitted source) plus a `.verified.txt` for diagnostics.
@@ -59,6 +73,8 @@ The four consumption surfaces each exercise a different integration path and sho
 - `src/NugetTests/` — consumes the NuGet package built into `nugets/`.
 - `IntegrationTests/IntegrationTests/` — multi-TFM (`net471;net48;net8.0;net9.0;net10.0`) NuGet consumer, also asserts `ImplicitUsings=true` flow.
 - `src/Tests/` — pure generator unit tests, no consumption.
+
+`src/ProjectFiles.Analyzers.Tests/` runs the real generator once (`TestProject.cs`) and adds its output to an `AdhocWorkspace` project with the test source, so analyzer tests bind against the members the generator really emits. Analyzer tests assert on the diagnostics; code fix tests snapshot the fixed source with Verify and fail if the fixed code no longer compiles. The manifest points at the test assembly as the project file, since `GitRepoDirectory` is only emitted for a project file that exists inside a git repo.
 
 `IntegrationTests/nuget.config` and `src/NugetTests/nuget.config` add `../nugets` as a local feed so `PackageReference Include="ProjectFiles"` picks up a locally-packed build (the latter also overrides the `signatureValidationMode=require` from `src/nuget.config`, since the local package is unsigned). The `ProjectFiles` package version is pinned to `$(Version)` in `src/Directory.Packages.props` / `IntegrationTests/Directory.Packages.props`.
 

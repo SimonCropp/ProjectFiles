@@ -1,0 +1,11 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    int Method()
+    {
+        var path = (ProjectFiles.Config + "nested").Path;
+        return path.Length;
+    }
+}

@@ -1,0 +1,11 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    bool Method()
+    {
+        var path = ProjectFiles.Config + "nested";
+        return Directory.Exists(path);
+    }
+}

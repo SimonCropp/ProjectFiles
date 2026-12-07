@@ -1,0 +1,10 @@
+﻿using System.IO;
+using System.Text;
+using ProjectFilesGenerator;
+
+class Target
+{
+    string Method() =>
+        ProjectFiles.Config.appsettings_json.ReadAllText(
+            Encoding.UTF8);
+}

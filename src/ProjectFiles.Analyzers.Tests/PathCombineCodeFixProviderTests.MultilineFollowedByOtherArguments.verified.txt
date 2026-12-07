@@ -1,0 +1,12 @@
+﻿using System;
+using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    string Method() =>
+        Path.Combine(
+            ProjectFiles.ProjectDirectory,
+            "Settings",
+            "app.json");
+}

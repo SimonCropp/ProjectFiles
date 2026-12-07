@@ -1,0 +1,9 @@
+﻿using System.Collections.Generic;
+using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    IEnumerable<string> Method() =>
+        ProjectFiles.Config.Dev.EnumerateFiles();
+}

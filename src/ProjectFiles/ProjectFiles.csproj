@@ -27,6 +27,15 @@
       compilers (Visual Studio can run generators in a .NET Framework process).
     -->
     <None Include="bin\$(Configuration)\netstandard2.0\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.12/cs" Visible="false" />
+    <!-- The analyzer and its code fix ship beside the generator. Referenced only to build them first. -->
+    <ProjectReference Include="..\ProjectFiles.Analyzers\ProjectFiles.Analyzers.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <ProjectReference Include="..\ProjectFiles.CodeFixes\ProjectFiles.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <None Include="..\ProjectFiles.Analyzers\bin\$(Configuration)\netstandard2.0\ProjectFiles.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.12/cs" Visible="false" />
+    <None Include="..\ProjectFiles.CodeFixes\bin\$(Configuration)\netstandard2.0\ProjectFiles.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.12/cs" Visible="false" />
   </ItemGroup>
 
 </Project>

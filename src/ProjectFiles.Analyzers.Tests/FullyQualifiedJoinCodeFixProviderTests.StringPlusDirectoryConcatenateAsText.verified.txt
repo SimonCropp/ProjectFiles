@@ -1,0 +1,7 @@
+﻿using ProjectFilesGenerator;
+
+class Target
+{
+    string Method() =>
+        "Project: " + ProjectFiles.ProjectDirectory.Path;
+}

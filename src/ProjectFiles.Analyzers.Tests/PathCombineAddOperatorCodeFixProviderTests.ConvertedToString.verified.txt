@@ -1,0 +1,8 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    bool Method() =>
+        Directory.Exists(ProjectFiles.ProjectDirectory + "nested");
+}
