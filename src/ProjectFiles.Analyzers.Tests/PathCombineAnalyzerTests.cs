@@ -142,8 +142,10 @@ public class PathCombineAnalyzerTests
                      }
                      """;
 
+        // only the suggestion to use the + operator
         var diagnostics = await TestProject.GetDiagnostics(source);
-        Assert.That(diagnostics, Is.Empty);
+        Assert.That(diagnostics, Has.Length.EqualTo(1));
+        Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES007"));
     }
 
     [Test]

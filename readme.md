@@ -34,7 +34,7 @@ https://nuget.org/packages/ProjectFiles/
 - **Hierarchical structure** - mirrors the project's directory structure
 - **Glob pattern support** - handles wildcard patterns including `**` recursive patterns
 - **Smart naming** - converts file/directory names to valid C# identifiers
-- **Analyzer** - reports `Path.Combine` arguments that a fully qualified ProjectFiles path discards, with a code fix
+- **Analyzers** - report `Path.Combine` arguments that a fully qualified ProjectFiles path discards, and suggest the `+` operator for combining a `ProjectDirectory`, with code fixes
 
 
 ## Setup
@@ -127,7 +127,7 @@ Console.WriteLine($"Git repo directory: {gitRepoDir.Path}");
 // Output: C:/Projects/
 
 // Navigate relative to project directory
-var configPath = Path.Combine(ProjectFiles.ProjectDirectory, "Config", "app.json");
+var configPath = ProjectFiles.ProjectDirectory + "Config" + "app.json";
 
 // Read project file metadata
 var projectXml = XDocument.Load(ProjectFiles.ProjectFile);
@@ -840,7 +840,7 @@ partial class ProjectDirectory
 
 ## Analyzers
 
-The package includes a Roslyn analyzer and code fix.
+The package includes Roslyn analyzers with code fixes.
 
 
 ### PROJFILES006
@@ -855,13 +855,40 @@ File.Exists(ProjectFiles.ProjectFile);
 
 // PROJFILES006: AppContext.BaseDirectory is discarded
 Path.Combine(AppContext.BaseDirectory, ProjectFiles.ProjectDirectory, "Config");
-// fixed
+// fixed, after which PROJFILES007 suggests ProjectFiles.ProjectDirectory + "Config"
 Path.Combine(ProjectFiles.ProjectDirectory, "Config");
 ```
 
 The code fix removes the discarded arguments. When the fully qualified path is the last argument, the whole `Path.Combine` is replaced by it. Where the result is not converted to `string` (for example `var path = ...`), `.Path` is appended so the type stays `string`.
 
 The paths of copied files are relative to the output directory, so `Path.Combine(AppContext.BaseDirectory, ProjectFiles.Config.appsettings_json)` is not reported.
+
+
+### PROJFILES007
+
+A `ProjectDirectory` (`ProjectFiles.ProjectDirectory`, or a generated directory such as `ProjectFiles.Config`) combined with strings through `Path.Combine` can use the [`+` operator](#combining-paths) instead, which keeps the result a `ProjectDirectory`. PROJFILES007 is a suggestion (info):
+
+```cs
+// PROJFILES007
+Directory.Exists(Path.Combine(ProjectFiles.Config, "nested"));
+// fixed
+Directory.Exists(ProjectFiles.Config + "nested");
+
+// PROJFILES007
+var path = Path.Combine(ProjectFiles.ProjectDirectory, "Config", "app.json");
+// fixed
+var path = ProjectFiles.ProjectDirectory + "Config" + "app.json";
+```
+
+The `+` operator joins with `/`, where `Path.Combine` uses the platform separator. A string argument that is a rooted constant (such as `"/data"`) is not reported, since `Path.Combine` would discard the directory before it, where `+` would append it. A string that is only known at runtime is reported, so check that it is relative before applying the fix.
+
+The code fix keeps the code compiling and its behavior the same:
+
+- An argument such as `name + ".json"` is parenthesized, so it is not joined as two paths.
+- Where the result is not converted to `string`, `.Path` is appended. For example `Path.Combine(ProjectFiles.Config, "nested") + ".txt"` becomes `(ProjectFiles.Config + "nested").Path + ".txt"`, since `ProjectDirectory + ".txt"` would join the paths rather than concatenate.
+- `var path = ...` keeps `path` a `ProjectDirectory` when every use of it converts it to `string`. Otherwise `.Path` is appended.
+
+The PROJFILES006 code fix applies the same rule when it replaces `Path.Combine` with a fully qualified property.
 
 
 ## Troubleshooting

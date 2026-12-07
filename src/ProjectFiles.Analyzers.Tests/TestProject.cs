@@ -12,6 +12,12 @@ static class TestProject
 
     static AdhocWorkspace workspace = new();
 
+    static CodeFixProvider[] codeFixProviders =
+    [
+        new PathCombineCodeFixProvider(),
+        new PathCombineAddOperatorCodeFixProvider()
+    ];
+
     // Only the framework assemblies. The generator assembly declares a ProjectFiles namespace,
     // which would hide the generated ProjectFiles class from the test source.
     static MetadataReference[] references = GetReferences();
@@ -25,7 +31,7 @@ static class TestProject
         return trustedAssemblies
             .Split(Path.PathSeparator)
             .Where(_ => Path.GetDirectoryName(_) == runtimeDirectory)
-            .Select(_ => (MetadataReference) MetadataReference.CreateFromFile(_))
+            .Select(MetadataReference (_) => MetadataReference.CreateFromFile(_))
             .ToArray();
     }
 
@@ -78,8 +84,8 @@ static class TestProject
         return project.AddDocument("Target.cs", source);
     }
 
-    public static async Task<Diagnostic[]> GetDiagnostics(string source) =>
-        await GetDiagnostics(CreateDocument(source));
+    public static Task<Diagnostic[]> GetDiagnostics(string source) =>
+        GetDiagnostics(CreateDocument(source));
 
     static async Task<Diagnostic[]> GetDiagnostics(Document document)
     {
@@ -106,7 +112,8 @@ static class TestProject
             diagnostics[0],
             (action, _) => actions.Add(action),
             Cancel.None);
-        await new PathCombineCodeFixProvider().RegisterCodeFixesAsync(context);
+        var provider = codeFixProviders.Single(_ => _.FixableDiagnosticIds.Contains(diagnostics[0].Id));
+        await provider.RegisterCodeFixesAsync(context);
 
         var operations = await actions.Single().GetOperationsAsync(Cancel.None);
         var operation = operations.OfType<ApplyChangesOperation>().Single();

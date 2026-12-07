@@ -40,6 +40,28 @@ public class PathCombineCodeFixProviderTests
     }
 
     [Test]
+    public async Task AssignedToVarUsedAsString()
+    {
+        // every use of path converts it to string, so path can be a ProjectDirectory
+        var source = """
+                     using System;
+                     using System.IO;
+                     using ProjectFilesGenerator;
+
+                     class Target
+                     {
+                         bool Method()
+                         {
+                             var path = Path.Combine(AppContext.BaseDirectory, ProjectFiles.ProjectDirectory);
+                             return Directory.Exists(path);
+                         }
+                     }
+                     """;
+
+        await Verify(await TestProject.ApplyCodeFix(source));
+    }
+
+    [Test]
     public async Task AssignedToVar()
     {
         // the bare property would make path a ProjectDirectory, so .Path keeps it a string

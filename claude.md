@@ -52,7 +52,9 @@ When no `SolutionPath` is provided by MSBuild, `SolutionDirectoryFinder.cs` walk
 
 `src/ProjectFiles.Analyzers/` (diagnostic descriptors in `DiagnosticDescriptors.cs`, release tracking in `AnalyzerReleases.*.md`) and `src/ProjectFiles.CodeFixes/` are separate `netstandard2.0` projects, not packable themselves. `ProjectFiles.csproj` references them only for build order and packs their DLLs into the same `analyzers/dotnet/roslyn5.12/cs` folder as the generator. The code fix needs `Microsoft.CodeAnalysis.CSharp.Workspaces`, which a generator assembly must not reference, so it cannot live in `ProjectFiles.csproj`.
 
-`PROJFILES006` (`PathCombineAnalyzer`) reports `Path.Combine` arguments that come before one of the five MSBuild-derived properties (fully qualified, so `Path.Combine` discards everything before them). Copied-file properties are relative to the output directory and are deliberately not reported.
+`PROJFILES006` (`PathCombineAnalyzer`) reports `Path.Combine` arguments that come before one of the five MSBuild-derived properties (fully qualified, so `Path.Combine` discards everything before them). Copied-file properties are relative to the output directory and are deliberately not reported. When 006 does not apply, `PROJFILES007` (Info, same analyzer) suggests the `+` operator for `Path.Combine(<ProjectDirectory>, <string>...)`, skipping rooted string constants.
+
+Both code fixes go through `TypedReplacement.cs` when they replace a `string`-returning `Path.Combine` with a `ProjectDirectory`/`ProjectFile` expression: the typed form is kept only where it is converted to `string` (or is a `var` local whose every use is), otherwise `.Path` is appended. This matters beyond compiling: `ProjectDirectory + ".txt"` joins paths where `string + ".txt"` concatenates.
 
 ### Test strategy
 
