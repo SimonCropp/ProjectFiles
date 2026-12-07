@@ -12,10 +12,21 @@ static class TestProject
 
     static AdhocWorkspace workspace = new();
 
+    static DiagnosticAnalyzer[] analyzers =
+    [
+        new PathCombineAnalyzer(),
+        new FullyQualifiedJoinAnalyzer(),
+        new StringLiteralPathAnalyzer(),
+        new InstanceMemberAnalyzer()
+    ];
+
     static CodeFixProvider[] codeFixProviders =
     [
         new PathCombineCodeFixProvider(),
-        new PathCombineAddOperatorCodeFixProvider()
+        new PathCombineAddOperatorCodeFixProvider(),
+        new FullyQualifiedJoinCodeFixProvider(),
+        new StringLiteralPathCodeFixProvider(),
+        new InstanceMemberCodeFixProvider()
     ];
 
     // Only the framework assemblies. The generator assembly declares a ProjectFiles namespace,
@@ -45,6 +56,9 @@ static class TestProject
              Project|{projectFile}
              Solution|{Path.GetDirectoryName(projectFile)!.Replace('\\', '/')}/Target.slnx
              File|Config/appsettings.json
+             File|Config/Dev/appsettings.dev.json
+             File|fileAtRoot.txt
+             File|Docs/Info/b.txt
              """);
 
         var compilation = CSharpCompilation.Create(
@@ -91,15 +105,38 @@ static class TestProject
     {
         var compilation = await GetCompilation(document);
         var diagnostics = await compilation
-            .WithAnalyzers([new PathCombineAnalyzer()])
+            .WithAnalyzers([.. analyzers])
             .GetAnalyzerDiagnosticsAsync();
         return diagnostics.ToArray();
     }
 
-    // Applies the code fix for the single diagnostic in the source, and returns the fixed source
-    public static async Task<string> ApplyCodeFix(string source)
+    // The titles of the code fixes registered for the single diagnostic in the source
+    public static async Task<string[]> GetCodeFixTitles(string source)
     {
-        var document = CreateDocument(source);
+        var (_, actions) = await GetCodeActions(CreateDocument(source));
+        return actions
+            .Select(_ => _.Title)
+            .ToArray();
+    }
+
+    // Applies a code fix for the single diagnostic in the source, the first one registered unless
+    // another is asked for, and returns the fixed source
+    public static async Task<string> ApplyCodeFix(string source, int action = 0)
+    {
+        var (document, actions) = await GetCodeActions(CreateDocument(source));
+        var operations = await actions[action].GetOperationsAsync(Cancel.None);
+        var operation = operations.OfType<ApplyChangesOperation>().Single();
+        var fixedDocument = operation.ChangedSolution.GetDocument(document.Id)!;
+
+        // the fix must leave code that still compiles
+        await GetCompilation(fixedDocument);
+
+        var text = await fixedDocument.GetTextAsync();
+        return text.ToString();
+    }
+
+    static async Task<(Document document, List<CodeAction> actions)> GetCodeActions(Document document)
+    {
         var diagnostics = await GetDiagnostics(document);
         if (diagnostics.Length != 1)
         {
@@ -114,16 +151,7 @@ static class TestProject
             Cancel.None);
         var provider = codeFixProviders.Single(_ => _.FixableDiagnosticIds.Contains(diagnostics[0].Id));
         await provider.RegisterCodeFixesAsync(context);
-
-        var operations = await actions.Single().GetOperationsAsync(Cancel.None);
-        var operation = operations.OfType<ApplyChangesOperation>().Single();
-        var fixedDocument = operation.ChangedSolution.GetDocument(document.Id)!;
-
-        // the fix must leave code that still compiles
-        await GetCompilation(fixedDocument);
-
-        var text = await fixedDocument.GetTextAsync();
-        return text.ToString();
+        return (document, actions);
     }
 
     static async Task<Compilation> GetCompilation(Document document)

@@ -5,5 +5,5 @@ class Target
 {
     bool Method() =>
         File.Exists(
-            ProjectFiles.ProjectDirectory + "Config" + "app.json");
+            ProjectFiles.ProjectDirectory + "Settings" + "app.json");
 }

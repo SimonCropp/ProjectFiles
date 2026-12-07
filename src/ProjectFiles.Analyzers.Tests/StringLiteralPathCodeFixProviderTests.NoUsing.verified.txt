@@ -1,0 +1,7 @@
+﻿using System.IO;
+
+class Target
+{
+    string Method() =>
+        File.ReadAllText(ProjectFilesGenerator.ProjectFiles.Config.appsettings_json);
+}

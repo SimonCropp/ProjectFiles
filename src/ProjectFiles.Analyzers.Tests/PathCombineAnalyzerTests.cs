@@ -60,7 +60,7 @@ public class PathCombineAnalyzerTests
                      class Target
                      {
                          string Method() =>
-                             Path.Combine(AppContext.BaseDirectory, ProjectFiles.ProjectDirectory, "Config", "app.json");
+                             Path.Combine(AppContext.BaseDirectory, ProjectFiles.ProjectDirectory, "Settings", "app.json");
                      }
                      """;
 
@@ -138,7 +138,7 @@ public class PathCombineAnalyzerTests
                      class Target
                      {
                          string Method() =>
-                             Path.Combine(ProjectFiles.ProjectDirectory, "Config", "app.json");
+                             Path.Combine(ProjectFiles.ProjectDirectory, "Settings", "app.json");
                      }
                      """;
 

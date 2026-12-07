@@ -142,8 +142,26 @@ public class PathCombineAddOperatorCodeFixProviderTests
                              File.Exists(
                                  Path.Combine(
                                      ProjectFiles.ProjectDirectory,
-                                     "Config",
+                                     "Settings",
                                      "app.json"));
+                     }
+                     """;
+
+        await Verify(await TestProject.ApplyCodeFix(source));
+    }
+
+    [Test]
+    public async Task DirectoryAndFileArguments()
+    {
+        // ProjectDirectory + ProjectFile gives a ProjectFile
+        var source = """
+                     using System.IO;
+                     using ProjectFilesGenerator;
+
+                     class Target
+                     {
+                         bool Method() =>
+                             File.Exists(Path.Combine(ProjectFiles.ProjectDirectory, ProjectFiles.Config.appsettings_json));
                      }
                      """;
 

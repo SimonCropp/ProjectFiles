@@ -1,0 +1,9 @@
+﻿namespace ProjectFilesGenerator.Consumer;
+
+using System.IO;
+
+class Target
+{
+    string Method() =>
+        File.ReadAllText(ProjectFiles.fileAtRoot_txt);
+}

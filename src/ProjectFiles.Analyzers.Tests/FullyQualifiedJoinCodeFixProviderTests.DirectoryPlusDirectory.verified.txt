@@ -1,0 +1,7 @@
+﻿using ProjectFilesGenerator;
+
+class Target
+{
+    ProjectDirectory Method() =>
+        ProjectFiles.SolutionDirectory;
+}

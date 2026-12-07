@@ -132,7 +132,7 @@ public class PathCombineCodeFixProviderTests
                      class Target
                      {
                          string Method() =>
-                             Path.Combine(AppContext.BaseDirectory, "Sub", ProjectFiles.ProjectDirectory, "Config", "app.json");
+                             Path.Combine(AppContext.BaseDirectory, "Sub", ProjectFiles.ProjectDirectory, "Settings", "app.json");
                      }
                      """;
 
@@ -153,7 +153,7 @@ public class PathCombineCodeFixProviderTests
                              Path.Combine(
                                  AppContext.BaseDirectory,
                                  ProjectFiles.ProjectDirectory,
-                                 "Config",
+                                 "Settings",
                                  "app.json");
                      }
                      """;

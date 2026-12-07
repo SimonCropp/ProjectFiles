@@ -5,5 +5,5 @@ using ProjectFilesGenerator;
 class Target
 {
     string Method() =>
-        Path.Combine(ProjectFiles.ProjectDirectory, "Config", "app.json");
+        Path.Combine(ProjectFiles.ProjectDirectory, "Settings", "app.json");
 }

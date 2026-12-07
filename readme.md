@@ -34,7 +34,7 @@ https://nuget.org/packages/ProjectFiles/
 - **Hierarchical structure** - mirrors the project's directory structure
 - **Glob pattern support** - handles wildcard patterns including `**` recursive patterns
 - **Smart naming** - converts file/directory names to valid C# identifiers
-- **Analyzers** - report `Path.Combine` arguments that a fully qualified ProjectFiles path discards, and suggest the `+` operator for combining a `ProjectDirectory`, with code fixes
+- **Analyzers** - report fully qualified ProjectFiles paths that `Path.Combine` discards or that `Path.Join` and `+` join into a broken path, and suggest the `+` operator, the generated property for a string literal path, and the `ProjectFile` or `ProjectDirectory` member for a `System.IO` call, with code fixes
 
 
 ## Setup
@@ -866,7 +866,7 @@ The paths of copied files are relative to the output directory, so `Path.Combine
 
 ### PROJFILES007
 
-A `ProjectDirectory` (`ProjectFiles.ProjectDirectory`, or a generated directory such as `ProjectFiles.Config`) combined with strings through `Path.Combine` can use the [`+` operator](#combining-paths) instead, which keeps the result a `ProjectDirectory`. PROJFILES007 is a suggestion (info):
+A `ProjectDirectory` (`ProjectFiles.ProjectDirectory`, or a generated directory such as `ProjectFiles.Config`) combined through `Path.Combine` can use the [`+` operator](#combining-paths) instead, which keeps the result typed. PROJFILES007 is a suggestion (info):
 
 ```cs
 // PROJFILES007
@@ -878,9 +878,14 @@ Directory.Exists(ProjectFiles.Config + "nested");
 var path = Path.Combine(ProjectFiles.ProjectDirectory, "Config", "app.json");
 // fixed
 var path = ProjectFiles.ProjectDirectory + "Config" + "app.json";
+
+// PROJFILES007
+File.Exists(Path.Combine(ProjectFiles.ProjectDirectory, ProjectFiles.Config.appsettings_json));
+// fixed
+File.Exists(ProjectFiles.ProjectDirectory + ProjectFiles.Config.appsettings_json);
 ```
 
-The `+` operator joins with `/`, where `Path.Combine` uses the platform separator. A string argument that is a rooted constant (such as `"/data"`) is not reported, since `Path.Combine` would discard the directory before it, where `+` would append it. A string that is only known at runtime is reported, so check that it is relative before applying the fix.
+The arguments after the directory can be strings, generated directories, and a generated file as the last argument, which makes the result a `ProjectFile`. The `+` operator joins with `/`, where `Path.Combine` uses the platform separator. A string argument that is a rooted constant (such as `"/data"`) is not reported, since `Path.Combine` would discard the directory before it, where `+` would append it. A string that is only known at runtime is reported, so check that it is relative before applying the fix.
 
 The code fix keeps the code compiling and its behavior the same:
 
@@ -889,6 +894,66 @@ The code fix keeps the code compiling and its behavior the same:
 - `var path = ...` keeps `path` a `ProjectDirectory` when every use of it converts it to `string`. Otherwise `.Path` is appended.
 
 The PROJFILES006 code fix applies the same rule when it replaces `Path.Combine` with a fully qualified property.
+
+
+### PROJFILES008
+
+Unlike `Path.Combine`, `Path.Join` and the `ProjectDirectory` and `ProjectFile` `+` operators do not start again from a rooted path. Joining one of the fully qualified paths listed under [PROJFILES006](#projfiles006) after other parts gives a broken path, such as `bin/C:/Projects/MyApp/`. PROJFILES008 (a warning) reports this:
+
+```cs
+// PROJFILES008
+Path.Join(AppContext.BaseDirectory, ProjectFiles.ProjectDirectory, "Config");
+// fixed
+Path.Join(ProjectFiles.ProjectDirectory, "Config");
+
+// PROJFILES008
+var directory = ProjectFiles.Config + ProjectFiles.SolutionDirectory;
+// fixed
+var directory = ProjectFiles.SolutionDirectory;
+```
+
+The `+` operators win over string concatenation, so `"Project: " + ProjectFiles.ProjectDirectory` joins too, giving `Project: /C:/Projects/MyApp/`. When the left operand is a `string`, a second code fix concatenates it as text instead: `"Project: " + ProjectFiles.ProjectDirectory.Path`.
+
+
+### PROJFILES009
+
+A string literal path passed to a `System.IO` method or constructor that matches a copied file or directory can use the generated property, so renaming or removing the file becomes a compile error. Both are relative paths, so the property gives the same path. PROJFILES009 is a suggestion (info):
+
+```cs
+// PROJFILES009
+File.ReadAllText("Config/appsettings.json");
+// fixed
+File.ReadAllText(ProjectFiles.Config.appsettings_json);
+```
+
+The literal must match the generated path exactly (case included), allowing `\` separators, a leading `./` and a trailing `/`. Only parameters that take a path (such as `path`, `path2` or `sourceFileName`) are checked, so `File.WriteAllText(path, "Config/appsettings.json")` is not reported.
+
+
+### PROJFILES010
+
+`ProjectFile` and `ProjectDirectory` have members that do common `System.IO` calls. PROJFILES010 is a suggestion (info) to use them:
+
+```cs
+// PROJFILES010
+File.ReadAllText(ProjectFiles.Config.appsettings_json);
+// fixed
+ProjectFiles.Config.appsettings_json.ReadAllText();
+```
+
+| Call | Replacement |
+|------|-------------|
+| `File.ReadAllText(file)`, `File.ReadAllText(file, encoding)` | `file.ReadAllText()`, `file.ReadAllText(encoding)` |
+| `File.ReadAllTextAsync(file, ...)` | `file.ReadAllTextAsync(...)` |
+| `File.ReadAllBytes(file)` | `file.ReadAllBytes()` |
+| `File.OpenRead(file)` | `file.OpenRead()` |
+| `File.OpenText(file)` | `file.OpenText()` |
+| `Directory.EnumerateFiles(directory)` | `directory.EnumerateFiles()` |
+| `Directory.EnumerateDirectories(directory)` | `directory.EnumerateDirectories()` |
+| `Path.GetFullPath(fileOrDirectory)` | `fileOrDirectory.FullPath` |
+| `new FileInfo(file)` | `file.Info` |
+| `new DirectoryInfo(directory)` | `directory.Info` |
+
+`Directory.GetFiles` and `Directory.GetDirectories` return `string[]`, where the `ProjectDirectory` methods of the same name return `IEnumerable<string>`, so they are not reported. Nor is a member hidden by a generated file or subdirectory of the same name, such as `Info` on a directory that has an `Info` subdirectory.
 
 
 ## Troubleshooting

@@ -88,7 +88,7 @@ public class PathCombineAddOperatorAnalyzerTests
     }
 
     [Test]
-    public async Task FileArgumentIsNotReported()
+    public async Task DirectoryAndFileArguments()
     {
         var source = """
                      using System.IO;
@@ -97,7 +97,27 @@ public class PathCombineAddOperatorAnalyzerTests
                      class Target
                      {
                          string Method() =>
-                             Path.Combine(ProjectFiles.ProjectDirectory, ProjectFiles.Config.appsettings_json);
+                             Path.Combine(ProjectFiles.ProjectDirectory, ProjectFiles.Config, "Dev", ProjectFiles.fileAtRoot_txt);
+                     }
+                     """;
+
+        var diagnostics = await TestProject.GetDiagnostics(source);
+        Assert.That(diagnostics, Has.Length.EqualTo(1));
+        Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES007"));
+    }
+
+    [Test]
+    public async Task FileNotLastIsNotReported()
+    {
+        // nothing joins onto a ProjectFile, so ProjectFile + "backup" would concatenate
+        var source = """
+                     using System.IO;
+                     using ProjectFilesGenerator;
+
+                     class Target
+                     {
+                         string Method() =>
+                             Path.Combine(ProjectFiles.ProjectDirectory, ProjectFiles.fileAtRoot_txt, "backup");
                      }
                      """;
 

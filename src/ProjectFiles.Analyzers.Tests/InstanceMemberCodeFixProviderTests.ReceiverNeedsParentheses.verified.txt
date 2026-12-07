@@ -1,0 +1,8 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    string Method(ProjectFile? file) =>
+        (file ?? ProjectFiles.fileAtRoot_txt).ReadAllText();
+}

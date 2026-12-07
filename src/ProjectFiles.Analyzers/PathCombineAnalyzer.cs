@@ -7,8 +7,8 @@ namespace ProjectFiles.Analyzers;
 /// SolutionDirectory, SolutionFile or GitRepoDirectory) follows other arguments. Path.Combine
 /// discards everything before a rooted argument, so those arguments do nothing. The paths of
 /// copied files are relative to the output directory, so they are not reported.</item>
-/// <item>PROJFILES007: a ProjectDirectory combined with strings, which the + operator does while
-/// keeping the result a ProjectDirectory.</item>
+/// <item>PROJFILES007: a ProjectDirectory combined with strings, directories or a file, which the
+/// + operator does while keeping the result a ProjectDirectory or ProjectFile.</item>
 /// </list>
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -31,31 +31,25 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            // The generated types are internal to the assembly being compiled, so only that
-            // assembly is searched. Without them there is nothing to report.
-            var assembly = start.Compilation.Assembly;
-            var projectFiles = assembly.GetTypeByMetadataName("ProjectFilesGenerator.ProjectFiles");
-            var projectDirectory = assembly.GetTypeByMetadataName("ProjectFilesGenerator.ProjectDirectory");
-            if (projectFiles == null ||
-                projectDirectory == null)
+            var symbols = ProjectFilesSymbols.Find(start.Compilation);
+            if (symbols == null)
             {
                 return;
             }
 
             start.RegisterSyntaxNodeAction(
-                _ => AnalyzeInvocation(_, projectFiles, projectDirectory),
+                _ => AnalyzeInvocation(_, symbols),
                 SyntaxKind.InvocationExpression);
         });
     }
 
-    static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, INamedTypeSymbol projectFiles, INamedTypeSymbol projectDirectory)
+    static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, ProjectFilesSymbols symbols)
     {
         var invocation = (InvocationExpressionSyntax) context.Node;
         var arguments = invocation.ArgumentList.Arguments;
 
-        // Checked on the syntax first, so most invocations are skipped without binding
         if (arguments.Count < 2 ||
-            !IsNamedCombine(invocation.Expression))
+            !ProjectFilesSymbols.IsNamed(invocation.Expression, "Combine"))
         {
             return;
         }
@@ -66,23 +60,24 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var semanticModel = context.SemanticModel;
-        var cancel = context.CancellationToken;
-        if (semanticModel.GetSymbolInfo(invocation, cancel).Symbol is not IMethodSymbol method ||
-            !IsPathCombine(method))
+        if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol method ||
+            !ProjectFilesSymbols.IsSystemIO(method, "Path"))
         {
             return;
         }
 
-        if (ReportFullyQualified(context, invocation, projectFiles))
+        if (ReportFullyQualified(context, invocation, symbols, DiagnosticDescriptors.PROJFILES006))
         {
             return;
         }
 
-        ReportDirectoryCombine(context, invocation, projectDirectory);
+        ReportDirectoryCombine(context, invocation, symbols);
     }
 
-    static bool ReportFullyQualified(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation, INamedTypeSymbol projectFiles)
+    /// <summary>
+    /// Reports the last fully qualified argument after the first, with its index.
+    /// </summary>
+    internal static bool ReportFullyQualified(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation, ProjectFilesSymbols symbols, DiagnosticDescriptor descriptor)
     {
         var arguments = invocation.ArgumentList.Arguments;
 
@@ -91,7 +86,7 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
         for (var index = arguments.Count - 1; index > 0; index--)
         {
             var expression = arguments[index].Expression;
-            if (!IsFullyQualified(expression, context.SemanticModel, projectFiles, context.CancellationToken))
+            if (!symbols.IsFullyQualified(expression, context.SemanticModel, context.CancellationToken))
             {
                 continue;
             }
@@ -100,7 +95,7 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
                 .Add(ArgumentIndexKey, index.ToString(CultureInfo.InvariantCulture));
             context.ReportDiagnostic(
                 Diagnostic.Create(
-                    DiagnosticDescriptors.PROJFILES006,
+                    descriptor,
                     invocation.GetLocation(),
                     properties,
                     expression.ToString()));
@@ -110,22 +105,42 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    static void ReportDirectoryCombine(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation, INamedTypeSymbol projectDirectory)
+    static void ReportDirectoryCombine(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax invocation, ProjectFilesSymbols symbols)
     {
         var semanticModel = context.SemanticModel;
         var cancel = context.CancellationToken;
         var arguments = invocation.ArgumentList.Arguments;
 
         var directory = arguments[0].Expression;
-        if (!InheritsFrom(semanticModel.GetTypeInfo(directory, cancel).Type, projectDirectory))
+        if (!symbols.IsDirectory(semanticModel.GetTypeInfo(directory, cancel).Type))
         {
             return;
         }
 
-        for (var index = 1; index < arguments.Count; index++)
+        // + is left associative. ProjectDirectory + string and ProjectDirectory + ProjectDirectory
+        // give a ProjectDirectory, and ProjectDirectory + ProjectFile gives a ProjectFile. Nothing
+        // joins onto a ProjectFile, so a file can only be the last argument.
+        var last = arguments.Count - 1;
+        for (var index = 1; index <= last; index++)
         {
             var expression = arguments[index].Expression;
-            if (semanticModel.GetTypeInfo(expression, cancel).Type?.SpecialType != SpecialType.System_String)
+            var type = semanticModel.GetTypeInfo(expression, cancel).Type;
+            if (symbols.IsDirectory(type))
+            {
+                continue;
+            }
+
+            if (symbols.IsFile(type))
+            {
+                if (index == last)
+                {
+                    continue;
+                }
+
+                return;
+            }
+
+            if (type?.SpecialType != SpecialType.System_String)
             {
                 return;
             }
@@ -133,7 +148,7 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
             // Path.Combine discards everything before a rooted path, but + appends it
             var constant = semanticModel.GetConstantValue(expression, cancel);
             if (constant is {HasValue: true, Value: string value} &&
-                IsRooted(value))
+                ProjectFilesSymbols.IsRooted(value))
             {
                 return;
             }
@@ -144,87 +159,5 @@ public class PathCombineAnalyzer : DiagnosticAnalyzer
                 DiagnosticDescriptors.PROJFILES007,
                 invocation.GetLocation(),
                 directory.ToString()));
-    }
-
-    static bool IsNamedCombine(ExpressionSyntax expression) =>
-        expression switch
-        {
-            MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText == "Combine",
-            // using static System.IO.Path;
-            IdentifierNameSyntax identifier => identifier.Identifier.ValueText == "Combine",
-            _ => false
-        };
-
-    static bool IsPathCombine(IMethodSymbol method) =>
-        method is
-        {
-            Name: "Combine",
-            ContainingType:
-            {
-                Name: "Path",
-                ContainingNamespace:
-                {
-                    Name: "IO",
-                    ContainingNamespace:
-                    {
-                        Name: "System",
-                        ContainingNamespace.IsGlobalNamespace: true
-                    }
-                }
-            }
-        };
-
-    static bool IsFullyQualified(ExpressionSyntax expression, SemanticModel semanticModel, INamedTypeSymbol projectFiles, Cancel cancel)
-    {
-        // ProjectFiles.ProjectDirectory.Path and .FullPath are the same fully qualified path
-        if (expression is MemberAccessExpressionSyntax {Name.Identifier.ValueText: "Path" or "FullPath"} memberAccess &&
-            semanticModel.GetSymbolInfo(memberAccess, cancel).Symbol is IPropertySymbol)
-        {
-            expression = memberAccess.Expression;
-        }
-
-        if (semanticModel.GetSymbolInfo(expression, cancel).Symbol is not IPropertySymbol {IsStatic: true} property ||
-            !SymbolEqualityComparer.Default.Equals(property.ContainingType, projectFiles))
-        {
-            return false;
-        }
-
-        // The generator reports a copied file or directory that would take one of these names,
-        // so on ProjectFiles they only ever hold the paths MSBuild supplies, which are rooted.
-        return property.Name is
-            "ProjectDirectory" or
-            "ProjectFile" or
-            "SolutionDirectory" or
-            "SolutionFile" or
-            "GitRepoDirectory";
-    }
-
-    // Generated directories (the type of ProjectFiles.Config, say) derive from ProjectDirectory
-    static bool InheritsFrom(ITypeSymbol? type, INamedTypeSymbol baseType)
-    {
-        while (type != null)
-        {
-            if (SymbolEqualityComparer.Default.Equals(type, baseType))
-            {
-                return true;
-            }
-
-            type = type.BaseType;
-        }
-
-        return false;
-    }
-
-    // Rooted on any platform: /path, \path, \\server\share or C:\path
-    static bool IsRooted(string path)
-    {
-        if (path.Length > 0 &&
-            path[0] is '/' or '\\')
-        {
-            return true;
-        }
-
-        return path.Length > 1 &&
-               path[1] == ':';
     }
 }

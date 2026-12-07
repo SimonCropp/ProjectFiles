@@ -1,0 +1,8 @@
+﻿using System.IO;
+using ProjectFilesGenerator;
+
+class Target
+{
+    FileInfo Method() =>
+        new FileInfo(ProjectFiles.Config.appsettings_json);
+}

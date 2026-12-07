@@ -1,0 +1,11 @@
+﻿using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using ProjectFilesGenerator;
+
+class Target
+{
+    Task<string> Method(CancellationToken cancel) =>
+        ProjectFiles.Config.appsettings_json.ReadAllTextAsync(Encoding.UTF8, cancel);
+}
