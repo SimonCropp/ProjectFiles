@@ -8,7 +8,7 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="MarkdownSnippets.MsBuild" Version="30.0.1" />
     <PackageVersion Include="Polyfill" Version="12.0.0" />
-    <PackageVersion Include="ProjectDefaults" Version="1.0.192" />
+    <PackageVersion Include="ProjectDefaults" Version="1.0.193" />
     <!--
       Microsoft.CodeAnalysis.* sets the lowest compiler that can load the analyzer. Keep it at the
       Roslyn shipped by the minimum supported SDK (11.0.100 ships 5.12). When bumping it, also move
