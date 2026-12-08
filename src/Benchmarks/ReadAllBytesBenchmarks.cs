@@ -1,6 +1,3 @@
-using BenchmarkDotNet.Attributes;
-using ProjectFilesGenerator;
-
 [MemoryDiagnoser]
 public class ReadAllBytesBenchmarks
 {

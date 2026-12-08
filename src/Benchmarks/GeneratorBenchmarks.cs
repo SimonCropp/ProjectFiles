@@ -1,9 +1,4 @@
-using System.Text;
-using BenchmarkDotNet.Attributes;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Text;
-using ProjectFiles;
 
 [MemoryDiagnoser]
 public class GeneratorBenchmarks
