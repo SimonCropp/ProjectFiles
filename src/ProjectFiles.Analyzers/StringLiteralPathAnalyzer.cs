@@ -104,9 +104,9 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
 
         // the expanded form of params, such as the fifth argument of Path.Combine
         if (parameters.Length > 0 &&
-            parameters[parameters.Length - 1].IsParams)
+            parameters[^1].IsParams)
         {
-            return parameters[parameters.Length - 1];
+            return parameters[^1];
         }
 
         return null;
