@@ -341,6 +341,7 @@ public class Generator : IIncrementalGenerator
         ..objectMembers,
         "Path",
         "FullPath",
+        "Length",
         "Info",
         "JoinPaths",
         "EnumerateDirectories",

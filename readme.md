@@ -536,6 +536,8 @@ partial class ProjectDirectory(string path)
 
     public string FullPath => System.IO.Path.GetFullPath(Path);
 
+    public int Length => Path.Length;
+
     public override string ToString() => Path;
 
     public static implicit operator string(ProjectDirectory temp) =>
@@ -599,7 +601,7 @@ partial class ProjectDirectory(string path)
     public DirectoryInfo Info => new(Path);
 }
 ```
-<sup><a href='/src/Templates/ProjectDirectory.cs#L1-L73' title='Snippet source file'>snippet source</a> | <a href='#snippet-ProjectDirectory.cs' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/Templates/ProjectDirectory.cs#L1-L75' title='Snippet source file'>snippet source</a> | <a href='#snippet-ProjectDirectory.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 
@@ -622,6 +624,8 @@ partial class ProjectFile(string path)
     public string Path { get; } = path;
 
     public string FullPath => System.IO.Path.GetFullPath(Path);
+
+    public int Length => Path.Length;
 
     public override string ToString() => Path;
 
@@ -666,7 +670,7 @@ partial class ProjectFile(string path)
 #endif
 }
 ```
-<sup><a href='/src/Templates/ProjectFile.cs#L1-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-ProjectFile.cs' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/Templates/ProjectFile.cs#L1-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-ProjectFile.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 

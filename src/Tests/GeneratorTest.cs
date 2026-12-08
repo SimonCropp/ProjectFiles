@@ -1903,7 +1903,7 @@ public class GeneratorTest
     [Test]
     public Task MembersHidingInheritedMembers() =>
         // directories and files named like members of ProjectDirectory or object get the new modifier
-        Verify(RunGeneratorForFiles("Docs/Path/a.txt", "Docs/Info/b.txt", "Docs/Sub/Path/c.txt", "Docs/ToString", "ToString/d.txt", "Equals"));
+        Verify(RunGeneratorForFiles("Docs/Path/a.txt", "Docs/Info/b.txt", "Docs/Length/e.txt", "Docs/Sub/Path/c.txt", "Docs/ToString", "ToString/d.txt", "Equals"));
 
     [Test]
     public Task ReservedNameWithExtensionIsNotAConflict() =>

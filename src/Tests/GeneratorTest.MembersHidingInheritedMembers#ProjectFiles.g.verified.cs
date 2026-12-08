@@ -26,6 +26,12 @@ partial class DocsType() : ProjectDirectory("Docs")
         public ProjectFile b_txt { get; } = new("Docs/Info/b.txt");
     }
 
+    public new LengthType Length { get; } = new();
+    public partial class LengthType() : ProjectDirectory("Docs/Length")
+    {
+        public ProjectFile e_txt { get; } = new("Docs/Length/e.txt");
+    }
+
     public new PathType Path { get; } = new();
     public partial class PathType() : ProjectDirectory("Docs/Path")
     {

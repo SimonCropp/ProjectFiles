@@ -12,6 +12,8 @@ partial class ProjectFile(string path)
 
     public string FullPath => System.IO.Path.GetFullPath(Path);
 
+    public int Length => Path.Length;
+
     public override string ToString() => Path;
 
     public static implicit operator string(ProjectFile temp) =>
