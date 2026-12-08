@@ -932,6 +932,15 @@ File.ReadAllText(ProjectFiles.Config.appsettings_json);
 
 The literal must match the generated path exactly (case included), allowing `\` separators, a leading `./` and a trailing `/`. Only parameters that take a path (such as `path`, `path2` or `sourceFileName`) are checked, so `File.WriteAllText(path, "Config/appsettings.json")` is not reported.
 
+A literal that is resolved from another path, rather than from the current directory, names a file below that path. It is reported only when that path is the output directory (`AppContext.BaseDirectory` or `AppDomain.CurrentDomain.BaseDirectory`) or `ProjectFiles.ProjectDirectory`, since the copied files mirror both. This applies to the arguments after the first in `Path.Combine` and `Path.Join`, and to the `path` of `Path.GetFullPath(path, basePath)`. A symbolic link target and the path passed to `DirectoryInfo.CreateSubdirectory` are never reported:
+
+```cs
+// PROJFILES009
+Path.Combine(AppContext.BaseDirectory, "Config/appsettings.json");
+// not reported: a Config/appsettings.json below otherDirectory
+Path.Combine(otherDirectory, "Config/appsettings.json");
+```
+
 
 ### PROJFILES010
 

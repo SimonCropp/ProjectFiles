@@ -4,7 +4,8 @@ namespace ProjectFiles.Analyzers;
 /// PROJFILES009: a string literal passed as a path to a System.IO API, such as
 /// File.ReadAllText("Config/appsettings.json"), that matches a file or directory ProjectFiles
 /// generates a property for. Both are relative to the same directory, so the property gives the
-/// same path.
+/// same path. A literal resolved from another path, such as a later Path.Combine segment, is only
+/// matched when that path is the output or project directory.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
@@ -33,12 +34,12 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
             // Built on the first string literal that needs it
             var paths = new Lazy<Dictionary<string, string>>(() => GeneratedPaths(symbols));
             start.RegisterSyntaxNodeAction(
-                _ => AnalyzeLiteral(_, paths),
+                _ => AnalyzeLiteral(_, paths, symbols),
                 SyntaxKind.StringLiteralExpression);
         });
     }
 
-    static void AnalyzeLiteral(SyntaxNodeAnalysisContext context, Lazy<Dictionary<string, string>> paths)
+    static void AnalyzeLiteral(SyntaxNodeAnalysisContext context, Lazy<Dictionary<string, string>> paths, ProjectFilesSymbols symbols)
     {
         var literal = (LiteralExpressionSyntax) context.Node;
         if (literal.Parent is not ArgumentSyntax
@@ -58,21 +59,26 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol {ContainingType.ContainingNamespace: {
-                Name: "IO",
-                ContainingNamespace:
+        if (context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol
+            {
+                ContainingType.ContainingNamespace:
                 {
-                    Name: "System",
-                    ContainingNamespace.IsGlobalNamespace: true
+                    Name: "IO",
+                    ContainingNamespace:
+                    {
+                        Name: "System",
+                        ContainingNamespace.IsGlobalNamespace: true
+                    }
                 }
-            }} method)
+            } method)
         {
             return;
         }
 
         var parameter = FindParameter(argument, argumentList, method);
         if (parameter == null ||
-            !IsPathParameter(parameter))
+            !IsPathParameter(parameter) ||
+            !IsResolvedFromRoot(argument, parameter, argumentList, method, context.SemanticModel, symbols, context.CancellationToken))
         {
             return;
         }
@@ -112,6 +118,132 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
         return null;
     }
 
+    /// <summary>
+    /// Whether the path is resolved from the directory the generated paths are relative to. Most
+    /// System.IO paths are resolved from the current directory, as a generated path is. A few are
+    /// resolved from another path instead, and then the literal names a different file unless
+    /// that path is the output directory the files are copied to, or the project directory they
+    /// are copied from.
+    /// </summary>
+    static bool IsResolvedFromRoot(ArgumentSyntax argument, IParameterSymbol parameter, BaseArgumentListSyntax argumentList, IMethodSymbol method, SemanticModel semanticModel, ProjectFilesSymbols symbols, Cancel cancel)
+    {
+        // a symbolic link target is resolved from the directory of the link
+        // (File.CreateSymbolicLink, Directory.CreateSymbolicLink, FileSystemInfo.CreateAsSymbolicLink)
+        if (parameter.Name == "pathToTarget")
+        {
+            return false;
+        }
+
+        var type = method.ContainingType.Name;
+
+        // resolved from that directory
+        if (type == "DirectoryInfo" &&
+            method.Name == "CreateSubdirectory")
+        {
+            return false;
+        }
+
+        if (type != "Path")
+        {
+            return true;
+        }
+
+        var basePath = BasePath(argument, parameter, argumentList, method);
+        if (basePath == null)
+        {
+            return true;
+        }
+
+        return IsRoot(basePath.Expression, semanticModel, symbols, cancel);
+    }
+
+    // The argument a Path method resolves this one from: the segment before it in Path.Combine and
+    // Path.Join, or the basePath of Path.GetFullPath. Null when there is none.
+    static ArgumentSyntax? BasePath(ArgumentSyntax argument, IParameterSymbol parameter, BaseArgumentListSyntax argumentList, IMethodSymbol method)
+    {
+        if (method.Name == "GetFullPath")
+        {
+            if (parameter.Name != "path")
+            {
+                return null;
+            }
+
+            return ArgumentFor(method.Parameters.FirstOrDefault(_ => _.Name == "basePath"), argumentList, method);
+        }
+
+        if (method.Name is not ("Combine" or "Join"))
+        {
+            return null;
+        }
+
+        // the expanded form of params: the argument written before it
+        if (parameter.IsParams)
+        {
+            var index = argumentList.Arguments.IndexOf(argument);
+            if (index == 0)
+            {
+                return null;
+            }
+
+            return argumentList.Arguments[index - 1];
+        }
+
+        if (parameter.Ordinal == 0)
+        {
+            return null;
+        }
+
+        return ArgumentFor(method.Parameters[parameter.Ordinal - 1], argumentList, method);
+    }
+
+    static ArgumentSyntax? ArgumentFor(IParameterSymbol? parameter, BaseArgumentListSyntax argumentList, IMethodSymbol method)
+    {
+        if (parameter == null)
+        {
+            return null;
+        }
+
+        return argumentList.Arguments.FirstOrDefault(_ => SymbolEqualityComparer.Default.Equals(FindParameter(_, argumentList, method), parameter));
+    }
+
+    /// <summary>
+    /// AppContext.BaseDirectory or AppDomain.BaseDirectory, the output directory the files are
+    /// copied to, or ProjectFiles.ProjectDirectory, the project directory they are copied from.
+    /// </summary>
+    static bool IsRoot(ExpressionSyntax expression, SemanticModel semanticModel, ProjectFilesSymbols symbols, Cancel cancel)
+    {
+        // ProjectFiles.ProjectDirectory.Path and .FullPath are the same directory
+        if (expression is MemberAccessExpressionSyntax {Name.Identifier.ValueText: "Path" or "FullPath"} memberAccess &&
+            semanticModel.GetSymbolInfo(memberAccess, cancel).Symbol is IPropertySymbol)
+        {
+            expression = memberAccess.Expression;
+        }
+
+        if (semanticModel.GetSymbolInfo(expression, cancel).Symbol is not IPropertySymbol property)
+        {
+            return false;
+        }
+
+        if (property is {IsStatic: true, Name: "ProjectDirectory"})
+        {
+            return SymbolEqualityComparer.Default.Equals(property.ContainingType, symbols.ProjectFiles);
+        }
+
+        return property is
+        {
+            Name: "BaseDirectory",
+            ContainingType:
+            {
+                Name: "AppContext" or "AppDomain",
+                ContainingNamespace:
+                {
+                    Name: "System",
+                    ContainingNamespace.IsGlobalNamespace: true
+                }
+            }
+        };
+    }
+
     // path, path1, paths, sourceFileName, fileName and so on
     static bool IsPathParameter(IParameterSymbol parameter)
     {
@@ -141,10 +273,12 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
         // params ReadOnlySpan<string>, which Path.Combine and Path.Join have from .NET 9
         return parameter.Type is INamedTypeSymbol
         {
-            TypeArguments: [
-            {
-                SpecialType: SpecialType.System_String
-            }]
+            TypeArguments:
+            [
+                {
+                    SpecialType: SpecialType.System_String
+                }
+            ]
         };
     }
 

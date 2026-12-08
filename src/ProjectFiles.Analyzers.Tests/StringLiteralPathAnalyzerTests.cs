@@ -67,9 +67,75 @@ public class StringLiteralPathAnalyzerTests
         Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES009"));
     }
 
-    [Test]
-    public async Task PathCombineArgument()
+    // The first segment, or one that follows the output or project directory, which the copied
+    // files mirror
+    [TestCase("""Path.Combine("fileAtRoot.txt", directory)""")]
+    [TestCase("""Path.Combine(AppContext.BaseDirectory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Join(AppContext.BaseDirectory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Combine(ProjectFiles.ProjectDirectory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Combine(ProjectFiles.ProjectDirectory.Path, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Combine(directory, AppContext.BaseDirectory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Combine(path2: "fileAtRoot.txt", path1: AppContext.BaseDirectory)""")]
+    // the expanded form of params
+    [TestCase("""Path.Combine(directory, directory, directory, AppContext.BaseDirectory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.GetFullPath("fileAtRoot.txt", AppContext.BaseDirectory)""")]
+    public async Task PathSegment(string expression)
     {
+        var source = $$"""
+                       using System;
+                       using System.IO;
+                       using ProjectFilesGenerator;
+
+                       class Target
+                       {
+                           string Method(string directory) =>
+                               {{expression}};
+                       }
+                       """;
+
+        var diagnostics = await TestProject.GetDiagnostics(source);
+        var reported = diagnostics
+            .Where(_ => _.Id == "PROJFILES009")
+            .ToArray();
+        Assert.That(reported, Has.Length.EqualTo(1));
+        Assert.That(
+            reported[0].GetMessage(),
+            Is.EqualTo("'fileAtRoot.txt' is generated as ProjectFiles.fileAtRoot_txt"));
+    }
+
+    // Resolved from another path rather than the directory the copied files are relative to, so
+    // the literal names a different file to the generated property
+    [TestCase("""Path.Combine(directory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Join(directory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.Combine(path2: "fileAtRoot.txt", path1: directory)""")]
+    // the expanded form of params
+    [TestCase("""Path.Combine(directory, directory, directory, directory, "fileAtRoot.txt")""")]
+    [TestCase("""Path.GetFullPath("fileAtRoot.txt", directory)""")]
+    [TestCase("""new DirectoryInfo(directory).CreateSubdirectory("Config")""")]
+    [TestCase("""File.CreateSymbolicLink(directory, "fileAtRoot.txt")""")]
+    [TestCase("""Directory.CreateSymbolicLink(directory, "Config")""")]
+    [TestCase("""new FileInfo(directory).CreateAsSymbolicLink("fileAtRoot.txt")""")]
+    public async Task PathSegmentResolvedFromOtherPathIsNotReported(string expression)
+    {
+        var source = $$"""
+                       using System.IO;
+
+                       class Target
+                       {
+                           void Method(string directory) =>
+                               {{expression}};
+                       }
+                       """;
+
+        var diagnostics = await TestProject.GetDiagnostics(source);
+        Assert.That(diagnostics, Is.Empty);
+    }
+
+    [Test]
+    public async Task SegmentAfterLiteralSegmentIsNotReported()
+    {
+        // fileAtRoot.txt is resolved from Config, so it is not the root file
         var source = """
                      using System;
                      using System.IO;
@@ -77,31 +143,15 @@ public class StringLiteralPathAnalyzerTests
                      class Target
                      {
                          string Method() =>
-                             Path.Combine(AppContext.BaseDirectory, "fileAtRoot.txt");
+                             Path.Combine(AppContext.BaseDirectory, "Config", "fileAtRoot.txt");
                      }
                      """;
 
         var diagnostics = await TestProject.GetDiagnostics(source);
         Assert.That(diagnostics, Has.Length.EqualTo(1));
-        Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES009"));
-    }
-
-    [Test]
-    public async Task ExpandedParamsArgument()
-    {
-        var source = """
-                     using System.IO;
-
-                     class Target
-                     {
-                         string Method(string a, string b, string c, string d) =>
-                             Path.Combine(a, b, c, d, "fileAtRoot.txt");
-                     }
-                     """;
-
-        var diagnostics = await TestProject.GetDiagnostics(source);
-        Assert.That(diagnostics, Has.Length.EqualTo(1));
-        Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES009"));
+        Assert.That(
+            diagnostics[0].GetMessage(),
+            Is.EqualTo("'Config' is generated as ProjectFiles.Config"));
     }
 
     [Test]
