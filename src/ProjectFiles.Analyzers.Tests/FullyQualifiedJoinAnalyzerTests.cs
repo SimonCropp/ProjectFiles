@@ -100,6 +100,28 @@ public class FullyQualifiedJoinAnalyzerTests
         Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES008"));
     }
 
+    // The name is checked before binding, so these spellings of the same property have to get past it
+    [TestCase("ProjectDirectory")]
+    [TestCase("(ProjectDirectory)")]
+    [TestCase("ProjectDirectory!")]
+    [TestCase("global::ProjectFilesGenerator.ProjectFiles.ProjectDirectory")]
+    public async Task StringPlusDirectorySpelledOtherwise(string right)
+    {
+        var source = $$"""
+                       using static ProjectFilesGenerator.ProjectFiles;
+
+                       class Target
+                       {
+                           string Method(string prefix) =>
+                               prefix + {{right}};
+                       }
+                       """;
+
+        var diagnostics = await TestProject.GetDiagnostics(source);
+        Assert.That(diagnostics, Has.Length.EqualTo(1));
+        Assert.That(diagnostics[0].Id, Is.EqualTo("PROJFILES008"));
+    }
+
     [Test]
     public async Task StringPlusFile()
     {

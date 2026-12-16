@@ -62,6 +62,12 @@ class ProjectFilesSymbols
     /// </summary>
     public bool IsFullyQualifiedProperty(ExpressionSyntax expression, SemanticModel semanticModel, Cancel cancel)
     {
+        // The right side of every + reaches here, arithmetic included, so the name is checked first
+        if (!IsFullyQualifiedName(PropertyName(expression)))
+        {
+            return false;
+        }
+
         if (semanticModel.GetSymbolInfo(expression, cancel).Symbol is not IPropertySymbol {IsStatic: true} property ||
             !SymbolEqualityComparer.Default.Equals(property.ContainingType, ProjectFiles))
         {
@@ -69,6 +75,30 @@ class ProjectFilesSymbols
         }
 
         return IsFullyQualifiedName(property.Name);
+    }
+
+    // The name an expression reads a property by, seen through parentheses and !, or "" when it
+    // cannot be a property read: ProjectFiles.ProjectDirectory, or ProjectDirectory with a using static
+    static string PropertyName(ExpressionSyntax expression)
+    {
+        while (true)
+        {
+            switch (expression)
+            {
+                case ParenthesizedExpressionSyntax parenthesized:
+                    expression = parenthesized.Expression;
+                    continue;
+                case PostfixUnaryExpressionSyntax suppressed when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression):
+                    expression = suppressed.Operand;
+                    continue;
+                case MemberAccessExpressionSyntax memberAccess:
+                    return memberAccess.Name.Identifier.ValueText;
+                case IdentifierNameSyntax identifier:
+                    return identifier.Identifier.ValueText;
+                default:
+                    return "";
+            }
+        }
     }
 
     // The generator reports a copied file or directory that would take one of these names, so on
