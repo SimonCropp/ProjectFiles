@@ -17,6 +17,7 @@
   <!-- the generator benchmarks only run on .NET -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <ProjectReference Include="..\ProjectFiles\ProjectFiles.csproj" />
+    <ProjectReference Include="..\ProjectFiles.Analyzers\ProjectFiles.Analyzers.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <Using Include="ProjectFiles" />
     <Using Include="Microsoft.CodeAnalysis.CSharp" />
@@ -24,6 +25,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
     <Compile Remove="GeneratorBenchmarks.cs" />
+    <Compile Remove="StringLiteralPathBenchmarks.cs" />
   </ItemGroup>
 
   <!-- Embedded resources of known sizes, written to obj so no large files are checked in -->
