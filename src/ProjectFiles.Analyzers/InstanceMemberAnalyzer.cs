@@ -61,9 +61,11 @@ public class InstanceMemberAnalyzer : DiagnosticAnalyzer
 
     static void AddMethodNames(HashSet<string> names, INamedTypeSymbol type)
     {
+        // Overrides are left out: ToString would otherwise bind every x.ToString("N2"), and no File
+        // or Directory method shares a name with one
         foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
         {
-            if (method is {MethodKind: MethodKind.Ordinary, IsStatic: false})
+            if (method is {MethodKind: MethodKind.Ordinary, IsStatic: false, IsOverride: false})
             {
                 names.Add(method.Name);
             }
