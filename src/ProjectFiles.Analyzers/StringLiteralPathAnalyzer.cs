@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace ProjectFiles.Analyzers;
 
 /// <summary>
@@ -294,12 +296,63 @@ public class StringLiteralPathAnalyzer : DiagnosticAnalyzer
         return path.TrimEnd('/');
     }
 
+    // The map for each generated ProjectFiles.g.cs. The IDE keeps that tree from one edit to the
+    // next while the manifest is unchanged, and walking every generated member again for each
+    // edit cost about 5 µs a copied file.
+    static ConditionalWeakTable<SyntaxTree, Dictionary<string, string>> pathsByTree = new();
+
     /// <summary>
     /// The path of every generated file and directory, mapped to its member path below
     /// ProjectFiles. Read from the generated syntax: new("Config/appsettings.json") for a file,
     /// and a ProjectDirectory("Config") base for a directory.
     /// </summary>
     static Dictionary<string, string> GeneratedPaths(ProjectFilesSymbols symbols)
+    {
+        var tree = SoleTree(symbols);
+        if (tree == null)
+        {
+            return BuildPaths(symbols);
+        }
+
+        return pathsByTree.GetValue(tree, _ => BuildPaths(symbols));
+    }
+
+    /// <summary>
+    /// The one tree that declares ProjectFiles and every type in ProjectFilesGenerator.Types, the
+    /// generated directories. Every member the map is read from is then declared there, since a
+    /// nested directory type can only be declared inside its containing one, so the map follows
+    /// from that tree alone. Null when one of them has another declaration, such as a partial of
+    /// the user's adding a file, and the map has to be read from the symbols again.
+    /// </summary>
+    static SyntaxTree? SoleTree(ProjectFilesSymbols symbols)
+    {
+        if (symbols.ProjectFiles.DeclaringSyntaxReferences is not [var reference])
+        {
+            return null;
+        }
+
+        var tree = reference.SyntaxTree;
+        foreach (var directories in symbols.ProjectFiles.ContainingNamespace.GetNamespaceMembers())
+        {
+            if (directories.Name != "Types")
+            {
+                continue;
+            }
+
+            foreach (var directory in directories.GetTypeMembers())
+            {
+                if (directory.DeclaringSyntaxReferences is not [var directoryReference] ||
+                    directoryReference.SyntaxTree != tree)
+                {
+                    return null;
+                }
+            }
+        }
+
+        return tree;
+    }
+
+    static Dictionary<string, string> BuildPaths(ProjectFilesSymbols symbols)
     {
         var paths = new Dictionary<string, string>(StringComparer.Ordinal);
         var visited = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);

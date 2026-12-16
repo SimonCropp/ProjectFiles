@@ -274,4 +274,53 @@ public class StringLiteralPathAnalyzerTests
         var diagnostics = await TestProject.GetDiagnostics(source);
         Assert.That(diagnostics, Is.Empty);
     }
+
+    // The paths are kept for the generated tree, which an edit to another file keeps, so a file a
+    // partial adds after they were read has to be found as well
+    [TestCase(
+        """
+        namespace ProjectFilesGenerator.Types;
+
+        partial class ConfigType
+        {
+            public ProjectFile extra_json { get; } = new("Config/extra.json");
+        }
+        """,
+        "Config/extra.json",
+        "ProjectFiles.Config.extra_json")]
+    [TestCase(
+        """
+        namespace ProjectFilesGenerator;
+
+        static partial class ProjectFiles
+        {
+            public static ProjectFile extra_txt { get; } = new("extra.txt");
+        }
+        """,
+        "extra.txt",
+        "ProjectFiles.extra_txt")]
+    public async Task FileAddedByLaterPartial(string partial, string path, string member)
+    {
+        var document = TestProject.CreateDocument(
+            $$"""
+              using System.IO;
+
+              class Target
+              {
+                  string Method() =>
+                      File.ReadAllText("{{path}}");
+              }
+              """);
+        Assert.That(await TestProject.GetDiagnostics(document), Is.Empty);
+
+        var withPartial = document.Project
+            .AddDocument("Partial.cs", partial)
+            .Project
+            .GetDocument(document.Id)!;
+        var diagnostics = await TestProject.GetDiagnostics(withPartial);
+        Assert.That(diagnostics, Has.Length.EqualTo(1));
+        Assert.That(
+            diagnostics[0].GetMessage(),
+            Is.EqualTo($"'{path}' is generated as {member}"));
+    }
 }

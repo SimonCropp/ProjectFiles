@@ -101,7 +101,7 @@ static class TestProject
     public static Task<Diagnostic[]> GetDiagnostics(string source) =>
         GetDiagnostics(CreateDocument(source));
 
-    static async Task<Diagnostic[]> GetDiagnostics(Document document)
+    public static async Task<Diagnostic[]> GetDiagnostics(Document document)
     {
         var compilation = await GetCompilation(document);
         var diagnostics = await compilation
